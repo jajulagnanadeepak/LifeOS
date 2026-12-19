@@ -1,0 +1,37 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+backend/storage/
+*.log
+.DS_Store
+
+# Generated build/packaging artefacts
+*.egg-info/
+*.tsbuildinfo
+build/
+.coverage
+htmlcov/
+
+# Private data: uploaded documents, backups, database dumps
+storage/
+backups/
+*.dump
+*.sql.gz
+*.zip
+
+# Test output (Playwright traces can contain screenshots of test data)
+test-results/
+playwright-report/
+
+# Local editor / tool settings
+.idea/
+.vscode/
+.claude/settings.local.json

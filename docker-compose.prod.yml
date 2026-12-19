@@ -1,0 +1,19 @@
+# Production overrides:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Put an HTTPS reverse proxy (Caddy, Traefik, nginx) in front of the frontend port.
+services:
+  db:
+    restart: unless-stopped
+    ports: !reset []  # never expose PostgreSQL publicly
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100", "-c", "log_min_duration_statement=1000"]
+
+  backend:
+    restart: unless-stopped
+    ports: !reset []  # reached only through the frontend's /api proxy
+    environment:
+      ENVIRONMENT: production
+      LOG_JSON: "true"
+      COOKIE_SECURE: "true"
+      WEB_CONCURRENCY: "2"
+
+  frontend:
+    restart: unless-stopped

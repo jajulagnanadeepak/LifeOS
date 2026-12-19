@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens (see docs/DESIGN_SYSTEM.md) ---------- */
+:root {
+  --radius: 0.75rem;
+
+  --background: oklch(0.975 0.003 95);
+  --foreground: oklch(0.2 0.01 270);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.985 0.002 95);
+  --muted: oklch(0.955 0.004 95);
+  --muted-foreground: oklch(0.5 0.012 270);
+  --border: oklch(0.915 0.005 95);
+  --input: oklch(0.88 0.006 95);
+  --ring: oklch(0.55 0.17 268);
+
+  --primary: oklch(0.51 0.19 268);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.95 0.025 268);
+  --accent-foreground: oklch(0.38 0.15 268);
+
+  --success: oklch(0.55 0.13 155);
+  --warning: oklch(0.62 0.14 70);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --chart-1: oklch(0.55 0.17 268);
+  --chart-2: oklch(0.65 0.13 195);
+  --chart-3: oklch(0.7 0.14 70);
+  --chart-4: oklch(0.62 0.16 335);
+  --chart-5: oklch(0.6 0.12 155);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 1px 3px oklch(0 0 0 / 0.04);
+  --shadow-pop: 0 10px 30px -10px oklch(0 0 0 / 0.18), 0 2px 6px oklch(0 0 0 / 0.06);
+}
+
+.dark {
+  --background: oklch(0.16 0.004 270);
+  --foreground: oklch(0.94 0.004 270);
+  --surface: oklch(0.195 0.005 270);
+  --surface-2: oklch(0.215 0.006 270);
+  --muted: oklch(0.24 0.006 270);
+  --muted-foreground: oklch(0.7 0.01 270);
+  --border: oklch(0.27 0.006 270);
+  --input: oklch(0.32 0.008 270);
+  --ring: oklch(0.68 0.15 268);
+
+  --primary: oklch(0.68 0.15 268);
+  --primary-foreground: oklch(0.16 0.01 270);
+  --accent: oklch(0.27 0.05 268);
+  --accent-foreground: oklch(0.86 0.08 268);
+
+  --success: oklch(0.72 0.13 155);
+  --warning: oklch(0.8 0.13 75);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-foreground: oklch(0.16 0.01 270);
+
+  --chart-1: oklch(0.68 0.15 268);
+  --chart-2: oklch(0.72 0.11 195);
+  --chart-3: oklch(0.78 0.13 75);
+  --chart-4: oklch(0.7 0.14 335);
+  --chart-5: oklch(0.7 0.11 155);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-pop: 0 12px 32px -12px oklch(0 0 0 / 0.6), 0 2px 8px oklch(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  /* Type scale: display / title / body (text-sm) / caption / label */
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.022em;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.625rem;
+  --text-title--letter-spacing: -0.012em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --animate-enter: enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-background text-foreground antialiased text-sm;
+    font-feature-settings: "cv11", "ss01";
+    min-height: 100dvh;
+  }
+  ::selection { background: color-mix(in oklch, var(--primary) 25%, transparent); }
+  button, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes slide-l { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes slide-r { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes slide-b { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ---------- Markdown (notes, AI answers) ---------- */
+.prose-lifeos { line-height: 1.65; overflow-wrap: anywhere; }
+.prose-lifeos > * + * { margin-top: 0.6em; }
+.prose-lifeos h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.01em; }
+.prose-lifeos h2 { font-size: 1.15rem; font-weight: 650; }
+.prose-lifeos h3 { font-size: 1rem; font-weight: 650; }
+.prose-lifeos ul { list-style: disc; padding-left: 1.25rem; }
+.prose-lifeos ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-lifeos li + li { margin-top: 0.2em; }
+.prose-lifeos a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.prose-lifeos code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--muted); padding: 0.1em 0.35em; border-radius: 4px; }
+.prose-lifeos pre { background: var(--muted); padding: 0.75rem 0.9rem; border-radius: 8px; overflow-x: auto; }
+.prose-lifeos pre code { background: transparent; padding: 0; }
+.prose-lifeos blockquote { border-left: 3px solid var(--border); padding-left: 0.8rem; color: var(--muted-foreground); }
+.prose-lifeos table { width: 100%; border-collapse: collapse; font-size: 0.9em; display: block; overflow-x: auto; }
+.prose-lifeos th, .prose-lifeos td { border: 1px solid var(--border); padding: 0.35rem 0.5rem; text-align: left; }
+.prose-lifeos input[type="checkbox"] { margin-right: 0.4rem; }
+
+/* ---------- FullCalendar theme ---------- */
+.lifeos-calendar { --fc-border-color: var(--border); --fc-page-bg-color: var(--surface); --fc-neutral-bg-color: var(--muted); --fc-today-bg-color: color-mix(in oklch, var(--primary) 8%, transparent); --fc-event-bg-color: var(--primary); --fc-event-border-color: var(--primary); --fc-event-text-color: var(--primary-foreground); --fc-list-event-hover-bg-color: var(--muted); --fc-now-indicator-color: var(--destructive); font-size: 0.8125rem; }
+.lifeos-calendar .fc-toolbar { display: none; }
+.lifeos-calendar .fc-col-header-cell-cushion, .lifeos-calendar .fc-daygrid-day-number { color: var(--muted-foreground); text-decoration: none; font-weight: 500; }
+.lifeos-calendar .fc-event { border-radius: 6px; padding: 1px 3px; cursor: pointer; }
+.lifeos-calendar .fc-event.task-item { --fc-event-bg-color: var(--accent); background: var(--accent); border-color: transparent; color: var(--accent-foreground); }
+.lifeos-calendar .fc-event.task-item .fc-event-title, .lifeos-calendar .fc-event.task-item .fc-event-time { color: var(--accent-foreground); }
+.lifeos-calendar .fc-event.task-done { opacity: 0.55; text-decoration: line-through; }
+.lifeos-calendar .fc-list-day-cushion { background: var(--muted); }
+.lifeos-calendar .fc-scrollgrid { border-radius: 10px; overflow: hidden; }
+.lifeos-calendar .fc-timegrid-slot { height: 2.4em; }
