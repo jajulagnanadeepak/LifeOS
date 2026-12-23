@@ -83,5 +83,5 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: pip install -e ./backend
       - run: cd backend && alembic upgrade head && (uvicorn app.main:app --port 8000 &)
-      - run: cd frontend && npm ci && npx playwright install --with-deps chromium
+      - run: cd frontend && npm ci && npx playwright install --with-deps chromium firefox webkit
       - run: cd frontend && (npm run dev &) && npx wait-on http://localhost:5173 && npm run test:e2e

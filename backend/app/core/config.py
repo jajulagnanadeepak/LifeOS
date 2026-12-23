@@ -182,6 +182,14 @@ def _apply_secret_files(settings: Settings) -> None:
 def get_settings() -> Settings:
     settings = Settings()
     _apply_secret_files(settings)
-    if settings.is_production and settings.secret_key.startswith("change-me"):
+    # The default key is public (it is in this repository), so tokens signed with it can be forged.
+    # Refuse it in production and on a hosting platform even when ENVIRONMENT was forgotten
+    # (Render sets RENDER=true in every service).
+    if settings.secret_key.startswith("change-me") and (settings.is_production or is_hosted()):
         raise RuntimeError("SECRET_KEY must be set to a strong random value in production")
     return settings
+
+
+def is_hosted() -> bool:
+    """True when running on a hosting platform that identifies itself (currently Render)."""
+    return os.environ.get("RENDER", "").lower() == "true"

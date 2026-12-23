@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import get_settings, is_hosted
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.monitoring import init_monitoring
@@ -26,6 +26,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     stop = asyncio.Event()
     task = asyncio.create_task(run_scanner(stop)) if settings.reminder_scanner_enabled else None
     log.info("startup", environment=settings.environment)
+    if is_hosted() and not settings.is_production:
+        log.warning(
+            "hosted_without_production_mode",
+            environment=settings.environment,
+            hint="Set ENVIRONMENT=production: API docs are public and cookies are not marked Secure.",
+        )
     yield
     stop.set()
     if task:

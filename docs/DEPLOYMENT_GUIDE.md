@@ -33,9 +33,9 @@ cookies or CORS. The Groq key exists only in the Render backend's environment.
      `/app/storage` (paid instance types only).
    - Environment variables: the table below.
 4. Note the backend URL (`https://<service>.onrender.com`) and check `https://<service>.onrender.com/api/v1/health/ready`.
-5. **Edit `frontend/vercel.json`**: replace `REPLACE-WITH-RENDER-BACKEND-HOST.invalid` with the Render host
-   (e.g. `lifeos-api.onrender.com`), commit and push. Until then the placeholder points at a reserved `.invalid`
-   name, so API calls fail safely instead of reaching someone else's server.
+5. **Check `frontend/vercel.json`**: the `/api/:path*` rewrite destination must be your Render host
+   (currently `https://lifeos-uux7.onrender.com/api/:path*`). If you recreate the Render service under another
+   name, update it, commit and push: Vercel rewrites cannot read environment variables.
 6. **Vercel project**: Add New > Project > this repository.
    - Root directory: `frontend`. Framework preset: Vite (set by `vercel.json`).
    - Install command `npm ci`, build command `npm run build`, output directory `dist` (all set by `vercel.json`).
@@ -97,6 +97,16 @@ cd backend && .venv/Scripts/python ../scripts/verify_groq.py --base https://<pro
 
 Then sign in, refresh the page (the refresh cookie must keep you signed in), upload a document, redeploy the
 backend, and check the document is still there (this proves the disk is mounted and writable).
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Login page shows "An error occurred with this application."; `/api/...` on the Vercel domain returns 502 with `X-Vercel-Error: DNS_HOSTNAME_NOT_FOUND` | The rewrite in `frontend/vercel.json` points at a host that doesn't exist (e.g. the `.invalid` placeholder) | Set the destination to the Render host, push, let Vercel redeploy |
+| Render log shows `startup environment=development` (and `hosted_without_production_mode`); `/api/docs` is public | `ENVIRONMENT` not set on Render | Set the variables in the table above, then Manual Deploy |
+| Backend exits with `SECRET_KEY must be set to a strong random value in production` | `SECRET_KEY` missing on Render (the default key is refused on Render even in development mode) | Set `SECRET_KEY` |
+| `GET https://<service>.onrender.com/` returns 404 | Expected: the API lives under `/api/v1` | Use `/api/v1/health/ready` for checks |
+| Signed out after every page refresh | Requests go to Render directly (e.g. `VITE_API_BASE_URL` set) so the `SameSite=Strict` cookie is cross-site | Unset `VITE_API_BASE_URL` in Vercel and redeploy |
 
 ### Plan limits that affect LifeOS (Render docs, December 2026; check before choosing)
 

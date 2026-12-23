@@ -172,3 +172,25 @@ def test_hosted_postgres_urls_use_psycopg3() -> None:
         expected,
     ):
         assert Settings(database_url=url).database_url == expected
+
+
+def test_default_secret_key_refused_on_render_even_without_production_mode(monkeypatch: Any) -> None:
+    # ENVIRONMENT forgotten on Render must not leave tokens signed with the public default key.
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("SECRET_KEY", "")
+    monkeypatch.setenv("LIFEOS_SECRETS_DIR", "/nonexistent")
+    get_settings.cache_clear()
+    try:
+        try:
+            get_settings()
+        except RuntimeError as exc:
+            assert "SECRET_KEY" in str(exc)
+        else:
+            raise AssertionError("default SECRET_KEY accepted on Render")
+        monkeypatch.setenv("SECRET_KEY", "x" * 48)
+        get_settings.cache_clear()
+        assert get_settings().secret_key == "x" * 48
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
