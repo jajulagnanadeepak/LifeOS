@@ -95,9 +95,38 @@ def sniff_ok(ext: str, head: bytes) -> bool:
     return False
 
 
+# Limits for ZIP-based formats (DOCX/XLSX/backup ZIPs). Python's zipfile enforces each entry's
+# declared size while reading, so checking the declared sizes up front is sufficient.
+MAX_ZIP_UNCOMPRESSED = 250 * 1024 * 1024
+MAX_ZIP_RATIO = 200
+MAX_ZIP_ENTRIES = 10_000
+
+
+def zip_is_safe(z: zipfile.ZipFile) -> bool:
+    """Rejects decompression bombs: too many entries, too large when expanded, or an entry
+    that expands suspiciously far (only checked for entries over 1 MB expanded)."""
+    infos = z.infolist()
+    if len(infos) > MAX_ZIP_ENTRIES:
+        return False
+    total = 0
+    for i in infos:
+        total += i.file_size
+        if total > MAX_ZIP_UNCOMPRESSED:
+            return False
+        if i.file_size > 1024 * 1024 and i.file_size > MAX_ZIP_RATIO * max(i.compress_size, 1):
+            return False
+    return True
+
+
+class UnsafeArchiveError(AppError):
+    code = "unsafe_archive"
+
+
 def office_structure_ok(ext: str, f: BinaryIO) -> bool:
     try:
         with zipfile.ZipFile(f) as z:
+            if not zip_is_safe(z):
+                raise UnsafeArchiveError("This file expands to an unsafe size when opened, so it was rejected.")
             names = set(z.namelist())
     except zipfile.BadZipFile:
         return False
@@ -174,6 +203,18 @@ def store_upload(
             with storage.open(key) as f:
                 if not office_structure_ok(ext, f):
                     raise AppError(f"The file isn't a valid .{ext} document")
+        from app.services import virus_scan
+
+        if virus_scan.enabled():
+            try:
+                f = storage.open(key)
+            except OSError:
+                # e.g. host antivirus quarantined the file the moment it was written
+                raise virus_scan.VirusDetectedError(
+                    "The file couldn't be read after upload (it may have been blocked by security software)."
+                ) from None
+            with f:
+                virus_scan.check(f)
     except Exception:
         storage.delete(key)
         raise
@@ -230,6 +271,10 @@ def _limited(parts: Iterator[tuple[str | None, str]]) -> list[tuple[str | None, 
 
 
 def extract(ext: str, f: BinaryIO) -> Extracted:
+    if ext in ("docx", "xlsx"):
+        if not office_structure_ok(ext, f):
+            raise RuntimeError(f"The file isn't a valid .{ext} document")
+        f.seek(0)
     if ext == "pdf":
         from pypdf import PdfReader
 

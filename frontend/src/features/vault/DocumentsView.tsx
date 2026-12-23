@@ -23,20 +23,13 @@ import { useInvalidate } from "@/lib/resource";
 import { cn } from "@/lib/utils";
 import { api, ApiError, saveBlob } from "@/services/api";
 import type { DocumentItem } from "@/types/api";
-import { timeAgo } from "@/utils/format";
+import { formatBytes, timeAgo } from "@/utils/format";
 import { documentsRes } from "../resources";
 
 const ACCEPT = ".pdf,.docx,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.gif,.webp";
 const ALLOWED = new Set(ACCEPT.split(",").map((e) => e.slice(1)));
 const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
 const TEXTY = new Set(["txt", "md", "csv"]);
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(2)} GB`;
-}
 
 function DocIcon({ ext, className }: { ext: string; className?: string }) {
   const Icon = IMAGE.has(ext) ? FileImage : ext === "xlsx" || ext === "csv" ? FileSpreadsheet : ext === "pdf" || ext === "docx" || TEXTY.has(ext) ? FileText : File;

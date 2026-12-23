@@ -67,12 +67,16 @@ def _owned_docs(db: DbSession, user: User, ids: list[uuid.UUID]) -> list[str]:
 
 @router.get("/status")
 def ai_status(db: DbSession, user: CurrentUser) -> dict[str, Any]:
+    from app.services.ai.provider import get_embedding_provider
+
     provider = get_ai_provider()
     total, embedded = knowledge_service.embedding_counts(db, user.id)
     return {
         "provider": provider.name,
         "model": provider.model,
         "configured": provider.is_configured(),
+        "tools": bool(getattr(provider, "supports_tools", False)),
+        "semantic_search": get_embedding_provider().is_configured(),
         "personal_data_allowed": user.settings.privacy_ai_use_personal_data,
         "indexed_chunks": total,
         "embedded_chunks": embedded,
@@ -194,7 +198,9 @@ def send_message(
 def AIError_not_configured() -> AIError:  # noqa: N802 - reads like the error it builds
     from app.services.ai.provider import AINotConfiguredError
 
-    return AINotConfiguredError("AI isn't configured on this server. Add GEMINI_API_KEY to enable the assistant.")
+    return AINotConfiguredError(
+        "AI isn't configured on this server. Add GROQ_API_KEY (with AI_PROVIDER=groq) to enable the assistant."
+    )
 
 
 @router.post("/messages/{message_id}/actions/{action_id}", response_model=MessageRead)

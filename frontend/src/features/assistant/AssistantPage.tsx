@@ -181,7 +181,13 @@ function DocumentPicker({ selected, onChange, onClose }: { selected: string[]; o
   );
 }
 
-function ConsentCard() {
+const PROVIDER_LABELS: Record<string, string> = { groq: "Groq", gemini: "Google Gemini" };
+
+function providerLabel(provider: string | undefined): string {
+  return (provider && PROVIDER_LABELS[provider]) || "the configured AI provider";
+}
+
+function ConsentCard({ provider }: { provider?: string }) {
   const update = useUpdateAccountSettings();
   const qc = useQueryClient();
   return (
@@ -190,7 +196,7 @@ function ConsentCard() {
         <div className="grid gap-1">
           <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Allow the assistant to use your data?</CardTitle>
           <CardDescription>
-            In this mode, relevant tasks, events, notes and document passages are sent to the AI provider ({"Gemini"}) to answer you. Nothing is shared in General mode.
+            In this mode, relevant tasks, events, notes and document passages are sent to the AI provider ({providerLabel(provider)}) to answer you. Nothing is shared in General mode.
             You can turn this off anytime in Settings → Privacy; doing so also deletes the AI search index built from your data.
           </CardDescription>
         </div>
@@ -259,8 +265,9 @@ export function AssistantPage() {
   const convs = conversationsRes.useList();
   const active: Conversation | undefined = convs.data?.items.find((c) => c.id === activeId);
   const messages = useMessages(activeId);
-  const [mode, setMode] = useState<AIMode>("general");
-  const [docIds, setDocIds] = useState<string[]>([]);
+  // Start a document conversation from the vault: /assistant?doc=<id>
+  const [mode, setMode] = useState<AIMode>(() => (params.get("doc") ? "documents" : "general"));
+  const [docIds, setDocIds] = useState<string[]>(() => (params.get("doc") ? [params.get("doc") as string] : []));
   const [picking, setPicking] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -273,14 +280,8 @@ export function AssistantPage() {
   const currentDocs = active ? active.document_ids : docIds;
   const needsConsent = currentMode !== "general" && status.data && !status.data.personal_data_allowed;
 
-  // Start a document conversation from the vault: /assistant?doc=<id>
   useEffect(() => {
-    const doc = params.get("doc");
-    if (doc) {
-      setMode("documents");
-      setDocIds([doc]);
-      setParams({}, { replace: true });
-    }
+    if (params.get("doc")) setParams({}, { replace: true });
   }, [params, setParams]);
 
   useEffect(() => {
@@ -356,13 +357,13 @@ export function AssistantPage() {
           <CardHeader>
             <div className="grid gap-1">
               <CardTitle className="flex items-center gap-2"><Bot className="size-5 text-primary" /> AI isn't set up on this server</CardTitle>
-              <CardDescription>LifeOS works fully without AI. To enable the assistant, the server administrator adds a Gemini API key.</CardDescription>
+              <CardDescription>LifeOS works fully without AI. To enable the assistant, the server administrator adds a Groq API key.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
             <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Create an API key in Google AI Studio.</li>
-              <li>Set <code className="rounded bg-muted px-1">GEMINI_API_KEY=…</code> in the server's <code className="rounded bg-muted px-1">.env</code> file.</li>
+              <li>Create an API key at console.groq.com/keys.</li>
+              <li>Set <code className="rounded bg-muted px-1">AI_PROVIDER=groq</code> and <code className="rounded bg-muted px-1">GROQ_API_KEY=…</code> in the server's <code className="rounded bg-muted px-1">.env</code> file (never in the web app).</li>
               <li>Restart the backend. This page will then show the assistant.</li>
             </ol>
             <p className="text-muted-foreground">Until then, search, quick add, documents and every other module keep working normally.</p>
@@ -399,7 +400,7 @@ export function AssistantPage() {
         <p className="border-b bg-muted/40 px-4 py-1.5 text-caption text-muted-foreground">{MODES.find((m) => m.value === currentMode)?.hint}</p>
 
         <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
-          {needsConsent && <div className="mb-4"><ConsentCard /></div>}
+          {needsConsent && <div className="mb-4"><ConsentCard provider={status.data?.provider} /></div>}
           {showEmpty ? (
             <div className="grid justify-items-center gap-4 py-8 text-center">
               <div className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground"><Sparkles className="size-5" /></div>
@@ -422,7 +423,7 @@ export function AssistantPage() {
               {list.map((m) => <MessageBubble key={m.id} m={m} />)}
               {pending && (
                 <>
-                  {!list.some((m) => m.role === "user" && m.content === pending.user && Date.now() - new Date(m.created_at).getTime() < 60_000) && (
+                  {!(list[list.length - 1]?.role === "user" && list[list.length - 1]?.content === pending.user) && (
                     <li className="flex justify-end"><div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm whitespace-pre-wrap text-primary-foreground">{pending.user}</div></li>
                   )}
                   <li className="flex gap-3">

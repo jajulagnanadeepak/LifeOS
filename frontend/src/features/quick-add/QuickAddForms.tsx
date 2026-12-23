@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -198,7 +198,7 @@ export function ExpenseForm({ prefs, onDone, initial }: FormProps) {
     },
   });
   const { errors, isSubmitting } = form.formState;
-  const kind = form.watch("kind");
+  const kind = useWatch({ control: form.control, name: "kind" });
   return (
     <form
       noValidate
@@ -251,7 +251,7 @@ export function EventForm({ prefs, onDone, initial }: FormProps) {
     defaultValues: { title: initial?.title ?? "", start: start0, end: localInput(initial?.end_datetime) ?? "", location: "", all_day: false },
   });
   const { errors, isSubmitting } = form.formState;
-  const allDay = form.watch("all_day");
+  const allDay = useWatch({ control: form.control, name: "all_day" });
   return (
     <form
       noValidate

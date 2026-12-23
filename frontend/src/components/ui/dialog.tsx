@@ -27,7 +27,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-[max(1rem,12vh)] left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 gap-4 overflow-y-auto rounded-xl border bg-surface p-5 shadow-pop outline-none animate-enter sm:p-6",
+          "fixed top-3 left-1/2 z-50 grid max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 sm:top-[max(1rem,12vh)] sm:max-h-[calc(100dvh-max(1rem,12vh)-1rem)] gap-4 overflow-y-auto rounded-xl border bg-surface p-5 shadow-pop outline-none animate-enter sm:p-6",
           className,
         )}
         {...props}

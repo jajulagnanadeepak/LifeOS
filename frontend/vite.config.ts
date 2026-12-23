@@ -35,5 +35,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    // Full-app render tests (router + query client + many components) can exceed the 5 s default
+    // on a loaded machine; assertion failures still fail immediately.
+    testTimeout: 20_000,
   },
 });

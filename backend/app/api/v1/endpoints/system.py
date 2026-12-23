@@ -14,6 +14,7 @@ def ai_status(user: CurrentUser) -> dict[str, object]:
     provider = get_ai_provider()
     return {
         "provider": provider.name,
+        "model": provider.model,
         "configured": provider.is_configured(),
         "assistant_available": provider.is_configured(),
         "personal_data_allowed": user.settings.privacy_ai_use_personal_data,
@@ -28,6 +29,7 @@ def capabilities(_: CurrentUser) -> dict[str, object]:
         "ai": get_ai_provider().is_configured(),
         "email": get_email_sender().is_configured(),
         "ocr": ocr_available(),
+        "virus_scanning": bool(s.clamav_host),
         "max_upload_mb": s.max_upload_mb,
         "storage_quota_mb": s.user_storage_quota_mb,
         "version": "2.0.0",

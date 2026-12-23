@@ -59,6 +59,8 @@ def extract_text(file: Annotated[UploadFile, File()], _: CurrentUser) -> TextRes
     ext = documents_service.extension_of(name)
     try:
         result = documents_service.extract(ext, io.BytesIO(data))
+    except AppError:
+        raise
     except RuntimeError as exc:
         raise AppError(str(exc)) from None
     except Exception:
@@ -155,6 +157,8 @@ def convert(
             raise AppError("CSV conversion needs an .xlsx file")
         from openpyxl import load_workbook
 
+        if not documents_service.office_structure_ok("xlsx", io.BytesIO(data)):
+            raise AppError("The file isn't a valid .xlsx workbook")
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         buf = io.StringIO()
         w = csv.writer(buf)
@@ -166,6 +170,8 @@ def convert(
         return _file(buf.getvalue().encode("utf-8-sig"), f"{stem}.csv", "text/csv")
     try:
         result = documents_service.extract(ext, io.BytesIO(data))
+    except AppError:
+        raise
     except Exception:
         raise AppError("The file couldn't be read") from None
     text = "\n\n".join(t for _, t in result.pages)

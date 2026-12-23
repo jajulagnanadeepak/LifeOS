@@ -9,7 +9,14 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["REMINDER_SCANNER_ENABLED"] = "false"
 os.environ["LOG_LEVEL"] = "WARNING"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+# Deterministic tests never call a real AI provider. A real Groq key, if present, is kept aside
+# for the opt-in live test (tests/test_groq_live.py) and removed from the app's environment.
+if os.environ.get("GROQ_API_KEY") and not os.environ.get("LIFEOS_LIVE_GROQ_API_KEY"):
+    os.environ["LIFEOS_LIVE_GROQ_API_KEY"] = os.environ["GROQ_API_KEY"]
+os.environ["AI_PROVIDER"] = "groq"
+os.environ["GROQ_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["EMBEDDING_PROVIDER"] = "auto"
 os.environ["SMTP_HOST"] = ""
 os.environ["LOCAL_STORAGE_PATH"] = tempfile.mkdtemp(prefix="lifeos-test-storage-")
 

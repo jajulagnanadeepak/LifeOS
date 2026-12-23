@@ -258,7 +258,7 @@ Base path: `/api/v1`. Interactive docs (Swagger UI) are served at `/api/docs` an
 
 | Method | Path | Summary |
 | --- | --- | --- |
-| GET | `/api/v1/ai/status` | Ai Status |
+| GET | `/api/v1/ai/status` | Ai Status: `provider` (groq), `model`, `configured`, `tools`, `semantic_search`, `personal_data_allowed`, `indexed_chunks`, `embedded_chunks`. Never includes the key. |
 | GET | `/api/v1/ai/usage` | Usage |
 | GET | `/api/v1/ai/conversations` | List Conversations |
 | POST | `/api/v1/ai/conversations` | Create Conversation |

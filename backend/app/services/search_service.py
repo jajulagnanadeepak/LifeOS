@@ -79,7 +79,7 @@ SOURCES: tuple[_Source, ...] = (
         "note",
         "Notes",
         Note,
-        ("title", "content", "folder"),
+        ("title", "folder"),  # bodies are matched through the indexed knowledge_chunks
         lambda r: r.title,
         lambda r: r.content,
         lambda r: f"/vault?note={r.id}",
@@ -89,7 +89,7 @@ SOURCES: tuple[_Source, ...] = (
         "idea",
         "Ideas",
         Note,
-        ("title", "content", "category"),
+        ("title", "category"),
         lambda r: r.title,
         lambda r: r.content,
         lambda r: f"/vault?tab=ideas&note={r.id}",
@@ -188,14 +188,17 @@ SOURCES: tuple[_Source, ...] = (
 )
 
 
-def _document_content_hits(db: Session, user_id: uuid.UUID, q: str, limit: int) -> list[tuple[Document, str]]:
+def _chunk_hits(db: Session, user_id: uuid.UUID, q: str, source_type: str, limit: int) -> dict[uuid.UUID, str]:
+    """Source ids whose indexed text matches (stored tsvector, GIN-indexed) -> best passage.
+    Long bodies (note content, document text) are searched here instead of being re-parsed
+    on every query."""
     tsq = func.websearch_to_tsquery("simple", q)
     pattern = f"%{escape_like(q)}%"
     rows = db.execute(
         select(KnowledgeChunk.source_id, KnowledgeChunk.content, func.ts_rank(KnowledgeChunk.tsv, tsq).label("rank"))
         .where(
             KnowledgeChunk.user_id == user_id,
-            KnowledgeChunk.source_type == "document",
+            KnowledgeChunk.source_type == source_type,
             or_(KnowledgeChunk.tsv.op("@@")(tsq), KnowledgeChunk.content.ilike(pattern, escape="\\")),
         )
         .order_by(literal_column("rank").desc())
@@ -204,6 +207,11 @@ def _document_content_hits(db: Session, user_id: uuid.UUID, q: str, limit: int) 
     seen: dict[uuid.UUID, str] = {}
     for sid, content, _ in rows:
         seen.setdefault(sid, content)
+    return seen
+
+
+def _document_content_hits(db: Session, user_id: uuid.UUID, q: str, limit: int) -> list[tuple[Document, str]]:
+    seen = _chunk_hits(db, user_id, q, "document", limit)
     if not seen:
         return []
     docs = db.scalars(select(Document).where(Document.user_id == user_id, Document.id.in_(list(seen)))).all()
@@ -247,6 +255,26 @@ def search(
             )
             for r, score in rows
         ]
+        if src.type in ("note", "idea") and len(hits) < per_group:
+            have = {h.id for h in hits}
+            matches = _chunk_hits(db, user_id, q, "note", per_group)
+            if matches:
+                kind = "note" if src.type == "note" else "idea"
+                notes = db.scalars(
+                    select(Note).where(Note.user_id == user_id, Note.kind == kind, Note.id.in_(list(matches)))
+                ).all()
+                for n in notes:
+                    if n.id not in have and len(hits) < per_group:
+                        hits.append(
+                            SearchHit(
+                                id=n.id,
+                                type=src.type,
+                                title=n.title,
+                                snippet=snippet(matches[n.id], q),
+                                url=src.url(n),
+                                updated_at=n.updated_at,
+                            )
+                        )
         if src.type == "document" and len(hits) < per_group:
             have = {h.id for h in hits}
             for d, content in _document_content_hits(db, user_id, q, per_group):

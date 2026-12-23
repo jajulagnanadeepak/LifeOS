@@ -89,3 +89,20 @@ export function nowLocalInput(timezone: string, addMinutes = 60): string {
   const local = new Date(t + zoneOffsetMs(t, timezone));
   return local.toISOString().slice(0, 16);
 }
+
+/** "yyyy-MM-ddTHH:mm" in the user's zone for an ISO instant (for datetime-local inputs). */
+export function isoToLocalInput(iso: string | null, timezone: string): string {
+  if (!iso) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${(n / 1024 ** 3).toFixed(2)} GB`;
+}

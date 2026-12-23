@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, ArrowLeft, Check, Eye, Folder, NotebookPen, Pencil, Pin, Plus, Search, Star, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Markdown } from "@/components/common/Markdown";
 import { TagInput } from "@/components/common/TagInput";
@@ -25,28 +25,21 @@ function NoteEditor({ note, onBack }: { note: Note; onBack: () => void }) {
   const [folder, setFolder] = useState(note.folder ?? "");
   const [tags, setTags] = useState(note.tags);
   const [preview, setPreview] = useState(false);
-  const [saved, setSaved] = useState<"saved" | "saving" | "dirty">("saved");
-  const first = useRef(true);
-  const debounced = useDebouncedValue(JSON.stringify({ title, content, folder, tags }), 800);
+  const snapshot = (v: { title: string; content: string; folder: string; tags: string[] }) => JSON.stringify(v);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => snapshot({ title: note.title, content: note.content, folder: note.folder ?? "", tags: note.tags }));
+  const current = snapshot({ title, content, folder, tags });
+  const debounced = useDebouncedValue(current, 800);
   const folders = useQuery({ queryKey: ["notes", "folders"], queryFn: () => api.get<{ name: string | null }[]>("/notes/folders") });
-
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    setSaved("dirty");
-  }, [title, content, folder, tags]);
+  const saved: "saved" | "saving" | "dirty" = update.isPending ? "saving" : current === savedSnapshot ? "saved" : "dirty";
 
   // Autosave after a short pause in typing.
   useEffect(() => {
-    if (saved !== "dirty") return;
+    if (debounced === savedSnapshot) return;
     const v = JSON.parse(debounced) as { title: string; content: string; folder: string; tags: string[] };
     if (!v.title.trim()) return;
-    setSaved("saving");
     update.mutate(
       { id: note.id, title: v.title.trim(), content: v.content, folder: v.folder.trim() || null, tags: v.tags },
-      { onSuccess: () => setSaved("saved"), onError: () => setSaved("dirty") },
+      { onSuccess: () => setSavedSnapshot(debounced) },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced]);

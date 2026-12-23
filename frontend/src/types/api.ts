@@ -312,6 +312,10 @@ export interface AIStatus {
   personal_data_allowed: boolean;
   indexed_chunks: number;
   embedded_chunks: number;
+  /** The provider can look up the user's data with read-only tools (personal mode). */
+  tools?: boolean;
+  /** Semantic (embedding) search is available; otherwise keyword search is used. */
+  semantic_search?: boolean;
 }
 export interface Conversation {
   id: UUID;

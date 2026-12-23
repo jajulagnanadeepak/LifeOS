@@ -5,6 +5,7 @@ preferences and, with a `dedupe_key`, is idempotent: the unique index on
 (user_id, dedupe_key) means a job that runs twice never notifies twice.
 """
 
+import smtplib
 import uuid
 
 from sqlalchemy import select
@@ -119,5 +120,9 @@ def send_pending_emails(db: Session, limit: int = 50) -> int:
             if d.attempts >= MAX_EMAIL_ATTEMPTS:
                 d.status = "failed"
             log.warning("email_delivery_failed", delivery_id=str(d.id), attempts=d.attempts)
+            if isinstance(exc, (OSError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)):
+                # The server is unreachable: don't wait out a timeout for every queued email.
+                # The remaining deliveries are retried on the next scheduler tick.
+                break
     db.commit()
     return sent

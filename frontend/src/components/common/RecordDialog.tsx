@@ -5,9 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FormField } from "@/components/ui/form-field";
 import { Input, Textarea } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
-import { isoToLocalInput } from "@/features/tasks/TaskEditor";
 import { ApiError } from "@/services/api";
-import { zonedLocalToISO } from "@/utils/format";
+import { isoToLocalInput, zonedLocalToISO } from "@/utils/format";
 import { TagInput } from "./TagInput";
 
 export type FieldType = "text" | "textarea" | "number" | "date" | "datetime" | "select" | "tags" | "url" | "checkbox" | "money";

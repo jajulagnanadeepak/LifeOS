@@ -16,7 +16,7 @@ Legend: ✅ implemented and tested · 🟡 implemented, partially verified (see 
 | 4 | | Ideas: categories, status, priority, convert to task/project | ✅ | test_vault_documents |
 | 4 | | Bookmarks: URL, title, description, category, tags, favorites, search, open | ✅ | test_vault_documents, modules.test |
 | 4 | | Documents: PDF/DOCX/TXT/MD/CSV/XLSX/images, validation, upload/download/preview/rename/folders/tags/delete/metadata/search, quota, streaming | ✅ | test_vault_documents, e2e 2 |
-| 5 | AI | Provider abstraction (Gemini), optional, clear not-configured state | ✅ | test_ai |
+| 5 | AI | Provider abstraction (Groq default, Gemini optional), tool calling, optional, clear not-configured state | ✅ | test_ai |
 | 5 | | General assistant, history, rename/delete, streaming | 🟡 | fake provider only; no live key |
 | 5 | | Personal assistant (schedule, unfinished tasks, notes), create tasks from language (confirmed actions), priorities, weekly review summary | 🟡 | fake provider only |
 | 5 | | Document assistant (summary, key points, action items, explain, Q&A) | 🟡 | fake provider only |

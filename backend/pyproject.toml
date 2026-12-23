@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0"]
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0", "aiosmtpd>=1.4.6"]
 
 [build-system]
 requires = ["setuptools>=75"]

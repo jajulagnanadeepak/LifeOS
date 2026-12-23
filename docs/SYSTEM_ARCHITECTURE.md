@@ -7,11 +7,12 @@ API workers.
 
 ```mermaid
 flowchart LR
-  B[Browser<br/>React 19 SPA] -- HTTPS /api --> N[nginx<br/>static files + reverse proxy]
+  B[Browser<br/>React 19 SPA] -- HTTPS --> C[Caddy<br/>TLS, HSTS<br/>production only]
+  C --> N[nginx<br/>static files + /api proxy]
   N --> A[FastAPI<br/>uvicorn workers]
   A --> P[(PostgreSQL 16<br/>+ pgvector)]
   A --> F[[File storage<br/>users/&lt;id&gt;/documents]]
-  A -. optional .-> G[Gemini API]
+  A -. optional .-> G[Groq API]
   A -. optional .-> S[SMTP server]
   A --- J{{In-process scheduler<br/>advisory-locked}}
   J --> P
@@ -23,7 +24,7 @@ flowchart LR
 | --- | --- |
 | `api/v1/endpoints` | One router per module (tasks, projects, focus, events, notes, bookmarks, documents, finance, learning, career, ai, briefing, automations, notifications, search, data, tools, users, auth, system). |
 | `api/crud.py` | Factory for owner-scoped CRUD routers (list/search/filter/sort/get/create/update/delete) with foreign-key ownership checks. Used by bookmarks, learning, career and subscriptions. |
-| `services` | Business rules: `task_service` (recurrence), `calendar_service` (DST-aware expansion), `documents_service` (validation, streaming, extraction), `knowledge_service` (chunks, FTS, embeddings, hybrid retrieval), `ai/assistant` + `ai/provider`, `finance_service`, `learning_service`, `briefing_service`, `automation_service`, `backup_service`, `notifications` (+ `email`), `scheduler`. |
+| `services` | Business rules: `task_service` (recurrence), `calendar_service` (DST-aware expansion), `documents_service` (validation, streaming, extraction), `knowledge_service` (chunks, FTS, embeddings, hybrid retrieval), `ai/assistant` (prompts, tool loop, proposed actions), `ai/tools` (read-only user-scoped lookups), `ai/provider` (selection) + `ai/groq` (default) / `ai/gemini` (optional) over `ai/base`, `finance_service`, `learning_service`, `briefing_service`, `automation_service`, `backup_service`, `notifications` (+ `email`), `scheduler`. |
 | `models` | SQLAlchemy 2 models; every user-owned table has a non-null `user_id` FK with `ON DELETE CASCADE`. |
 | `repositories/owned.py` | Generic repository whose every query filters by `user_id` (Phase 1, reused everywhere). |
 | `core` | Settings, errors, logging (structlog), security (Argon2id, JWT), rate limiting, monitoring hook. |
@@ -79,3 +80,15 @@ logs, secure cookies and restart policies. See `DEPLOYMENT_GUIDE.md`.
 - No Celery/Redis: the advisory-locked scheduler covers personal-scale workloads with fewer moving parts.
 - No server-side fetching of bookmarked URLs (avoids SSRF).
 - No bank connections, no external job submission, no autonomous agents.
+
+## AI and deployment additions (Groq round)
+
+- **AI provider:** `GroqProvider` (OpenAI-compatible Chat Completions over httpx) is the default. Only the backend
+  calls Groq. Chat and embeddings are selected separately, because Groq has no embeddings: semantic search is
+  off unless `EMBEDDING_PROVIDER=gemini`. Keyword search (PostgreSQL FTS) always works. See GROQ_INTEGRATION.md.
+- **Assistant tool loop:** in personal mode the model can call read-only lookups (tasks, calendar, Vault search,
+  global search, finance, learning). Each runs in its own DB session, limited to the requesting user, for at most
+  4 rounds, streaming text between rounds. Writes go only through user-confirmed proposed actions.
+- **Production topology** (`docker-compose.prod.yml`): Caddy (ports 80/443, automatic certificates) → nginx
+  frontend → backend → PostgreSQL. Only Caddy publishes ports. The Groq key is a Compose secret. Every service
+  has a restart policy and log rotation. Volumes: `pgdata`, `storage`, `caddy_data`, `caddy_config`.

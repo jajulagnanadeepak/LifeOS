@@ -11,19 +11,9 @@ import { NativeSelect } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Preferences, Priority, Recurrence, Task, TaskStatus } from "@/types/api";
-import { formatInZone, todayInZone, zonedLocalToISO } from "@/utils/format";
+import { formatInZone, isoToLocalInput, todayInZone, zonedLocalToISO } from "@/utils/format";
 import { projectsRes, tasksRes } from "../resources";
 import { useSaveTask, useTaskCategories } from "./api";
-
-/** "yyyy-MM-ddTHH:mm" in the user's zone for an ISO instant (for datetime-local inputs). */
-export function isoToLocalInput(iso: string | null, timezone: string): string {
-  if (!iso) return "";
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(iso));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
-}
 
 interface Draft {
   title: string;

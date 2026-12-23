@@ -60,7 +60,7 @@ export const emptySummary: DashboardSummary = {
   expenses_this_month: { month: "2026-12", totals: [], by_category: [] },
 };
 
-export const aiOff: AIStatus = { provider: "gemini", model: "gemini-2.5-flash", configured: false, personal_data_allowed: false, indexed_chunks: 0, embedded_chunks: 0 };
+export const aiOff: AIStatus = { provider: "groq", model: "openai/gpt-oss-120b", configured: false, personal_data_allowed: false, indexed_chunks: 0, embedded_chunks: 0 };
 export const aiOn: AIStatus = { ...aiOff, configured: true };
 
 const page = { items: [], total: 0, limit: 20, offset: 0 };

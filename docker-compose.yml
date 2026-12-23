@@ -16,7 +16,8 @@ services:
       timeout: 3s
       retries: 10
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Localhost only: the development password must not be reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
   backend:
     build:
@@ -41,6 +42,13 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-8080}:80"
+
+  # Optional antivirus for uploads: `docker compose --profile antivirus up -d` and set CLAMAV_HOST=clamav.
+  # Needs ~1-2 GB RAM for signatures; the first start downloads them (several minutes).
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["antivirus"]
+    restart: unless-stopped
 
 volumes:
   pgdata:

@@ -26,7 +26,7 @@ The full requirement list (sections 1-24 of the Phase 2 brief) is mapped feature
 | Productivity | Rich tasks, My Day, Upcoming, projects, recurrence without duplicates, reminders, focus mode |
 | Calendar | Day/week/month/agenda, recurrence, reminders, task links, DST-correct |
 | Knowledge vault | Markdown notes, ideas with conversion, bookmarks, secure documents with extraction and search |
-| AI assistant | Optional Gemini via abstraction, general/personal/document modes, RAG with citations, confirmed actions, history, streaming |
+| AI assistant | Optional Groq (default) via abstraction, general/personal/document modes, RAG with citations, confirmed actions, history, streaming |
 | Learning & career | Skills, goals, plans, sessions with revisions, practice, applications, interviews, question bank |
 | Finance | Income/expense, categories, budgets with alerts, subscriptions, reports, per-user currency |
 | Tools | Real document, text, developer and productivity utilities; no code execution |

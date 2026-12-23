@@ -27,7 +27,7 @@ def jobs() -> list[tuple[str, Job]]:
     from app.services import automation_service, finance_service, learning_service, task_service
     from app.services.briefing_service import scan_briefings
     from app.services.documents_service import process_pending_documents
-    from app.services.knowledge_service import embed_pending_chunks
+    from app.services.knowledge_service import embed_pending_chunks, index_unindexed_notes
     from app.services.notifications import send_pending_emails
     from app.services.reminder_scanner import (
         scan_deadlines,
@@ -48,6 +48,7 @@ def jobs() -> list[tuple[str, Job]]:
         ("briefings", scan_briefings),
         ("automations", automation_service.run_due_automations),
         ("documents", process_pending_documents),
+        ("note_index", index_unindexed_notes),
         ("embeddings", embed_pending_chunks),
         ("emails", send_pending_emails),
     ]

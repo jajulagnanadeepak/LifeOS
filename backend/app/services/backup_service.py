@@ -205,10 +205,15 @@ def csv_rows(db: Session, user: User, dataset: str) -> Iterator[str]:
     w = csv.writer(buf)
     w.writerow([c.name for c in cols])
     yield buf.getvalue()
-    for row in db.scalars(select(model).where(model.user_id == user.id)).yield_per(500):
-        buf.seek(0)
-        buf.truncate()
+    buf.seek(0)
+    buf.truncate()
+    for i, row in enumerate(db.scalars(select(model).where(model.user_id == user.id)).yield_per(500), 1):
         w.writerow([_csv_cell(getattr(row, _attr(c))) for c in cols])
+        if i % 500 == 0:  # stream in chunks of 500 rows, not one network write per row
+            yield buf.getvalue()
+            buf.seek(0)
+            buf.truncate()
+    if buf.tell():
         yield buf.getvalue()
 
 
@@ -271,6 +276,13 @@ def parse_backup(raw: bytes, filename: str) -> ParsedBackup:
     if raw[:4] == b"PK\x03\x04":
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                from app.services.documents_service import MAX_ZIP_ENTRIES
+
+                infos = z.infolist()
+                # Backups legitimately compress well, so only cap entries and total size
+                # (documents are limited by the user's storage quota anyway).
+                if len(infos) > MAX_ZIP_ENTRIES or sum(i.file_size for i in infos) > 4 * 1024 * 1024 * 1024:
+                    raise RestoreValidationError("The ZIP file is too large when expanded")
                 names = z.namelist()
                 if "backup.json" not in names:
                     raise RestoreValidationError("The ZIP file doesn't contain backup.json")

@@ -13,8 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useInvalidate } from "@/lib/resource";
 import { api } from "@/services/api";
 import type { CalendarEvent, Page, Preferences, Recurrence, Task } from "@/types/api";
-import { zonedLocalToISO } from "@/utils/format";
-import { isoToLocalInput } from "../tasks/TaskEditor";
+import { isoToLocalInput, zonedLocalToISO } from "@/utils/format";
 
 export interface EventDraftSeed {
   start: string; // yyyy-MM-ddTHH:mm (local) or yyyy-MM-dd

@@ -118,6 +118,7 @@ export function CalendarPage() {
     const date = params.get("date");
     if (date) apiCal()?.gotoDate(date);
     const ev = params.get("event");
+    // oxlint-disable-next-line react/set-state-in-effect -- opens the dialog after fetching the linked event
     if (ev) void openEvent(ev, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

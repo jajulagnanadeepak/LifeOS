@@ -54,9 +54,8 @@ function CalculatorTool() {
 }
 
 function DateDiffTool() {
-  const today = new Date().toISOString().slice(0, 10);
-  const [a, setA] = useState(today);
-  const [b, setB] = useState(today);
+  const [a, setA] = useState(() => new Date().toISOString().slice(0, 10));
+  const [b, setB] = useState(a);
   const r = a && b ? dateDiff(a, b) : null;
   return (
     <ToolCard>
@@ -79,16 +78,16 @@ function DateDiffTool() {
 function CountdownTool() {
   const [target, setTarget] = useState(() => localStorage.getItem("lifeos-countdown") ?? "");
   const [label, setLabel] = useState(() => localStorage.getItem("lifeos-countdown-label") ?? "");
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
     localStorage.setItem("lifeos-countdown", target);
     localStorage.setItem("lifeos-countdown-label", label);
   }, [target, label]);
-  const ms = target ? new Date(target).getTime() - Date.now() : 0;
+  const ms = target ? new Date(target).getTime() - now : 0;
   const parts = [Math.floor(ms / 86_400_000), Math.floor((ms / 3_600_000) % 24), Math.floor((ms / 60_000) % 60), Math.floor((ms / 1000) % 60)];
   return (
     <ToolCard>

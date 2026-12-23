@@ -20,7 +20,7 @@ See `.env.example`. Important ones:
 | `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | 15 / 14 | |
 | `COOKIE_SECURE` | false | Set true behind HTTPS |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated; only needed for cross-origin clients |
-| `GEMINI_API_KEY` | empty | Optional; enables the assistant, quick-capture parsing and semantic search |
+| `GROQ_API_KEY` | empty | Optional; with `AI_PROVIDER=groq` (default) enables the assistant, quick capture and AI helpers. See ENVIRONMENT_SETUP.md. |
 | `SMTP_HOST` … `SMTP_FROM` | empty | Optional email notifications and reset emails |
 | `MAX_UPLOAD_MB` / `USER_STORAGE_QUOTA_MB` | 25 / 2048 | Document limits |
 | `REMINDER_SCANNER_ENABLED` | true | In-process scheduler; safe with several workers (advisory lock) |
@@ -37,7 +37,13 @@ make e2e    # Playwright browser tests (needs `make api` + `make web`; uses inst
 ```
 CI (`.github/workflows/ci.yml`) runs lint, types, tests, `alembic check`, the build and the browser E2E suite.
 On Windows without `make`, run the commands from the Makefile directly (venv binaries are in `.venv/Scripts`).
-If Vitest reports "failed to find the current suite" after installing packages, delete `frontend/node_modules/.vite`.
+If Vitest reports "failed to find the current suite": delete `frontend/node_modules/.vite`; on Windows also run it
+from a shell whose working directory uses an upper-case drive letter (`C:\...`, e.g. PowerShell). A lower-case
+`c:\` working directory (as some editor terminals use) makes Vite load two copies of Vitest.
+
+Cross-browser E2E: `npx playwright install firefox webkit` once, then `npx playwright test` runs desktop Chromium
+(Edge), Firefox, WebKit, Android (Pixel 7) and iPad projects. Performance tooling lives in `scripts/perf/`
+(seed an isolated `*_perf` database, profile endpoints, load test); live AI checks in `scripts/verify_groq.py` (Groq) and `scripts/verify_gemini.py` (optional Gemini).
 
 ## Adding a new personal-data module (pattern)
 1. Model in `app/models/` with `user_id` FK (`ondelete=CASCADE`), timestamps, `(user_id, …)` index. Export it from `app/models/__init__.py`.

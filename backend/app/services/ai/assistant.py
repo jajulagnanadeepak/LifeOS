@@ -6,6 +6,8 @@ Safety rules implemented here:
   privacy_ai_use_personal_data.
 - Retrieved content is fenced as untrusted data; the system prompt tells the model never to
   follow instructions found inside it.
+- In personal mode, a provider that supports function calling may call read-only lookup tools
+  (app.services.ai.tools), scoped to the user and gated by the same consent.
 - The model can only *propose* actions from a fixed list. Proposals are validated against
   strict schemas and stored with status "proposed"; nothing is created until the user
   confirms through a separate request. There is no code execution or free-form DB access.
@@ -27,7 +29,8 @@ from app.core.logging import get_logger
 from app.models import AIConversation, AIMessage, Document, Note, Reminder, Task, User
 from app.schemas.ai import ACTION_SCHEMAS
 from app.services import calendar_service, knowledge_service
-from app.services.ai.provider import AIResult, ChatMessage, get_ai_provider
+from app.services.ai.provider import AIProvider, AIResult, ChatMessage, get_ai_provider
+from app.services.ai.tools import MAX_TOOL_ROUNDS, TOOL_RULES, TOOLS, ToolContext, run_tool
 from app.utils.time import local_today, user_zone, utcnow
 
 log = get_logger(__name__)
@@ -296,17 +299,90 @@ def add_user_message(db: Session, user: User, conv: AIConversation, content: str
     return msg
 
 
+def tools_enabled(provider: AIProvider, conv: AIConversation) -> bool:
+    """Lookup tools are offered only in personal mode (consent already checked) and only by
+    providers that support function calling."""
+    return conv.mode == "personal" and bool(getattr(provider, "supports_tools", False))
+
+
+def _add_usage(total: AIResult, part: AIResult) -> None:
+    if part.input_tokens is not None:
+        total.input_tokens = (total.input_tokens or 0) + part.input_tokens
+    if part.output_tokens is not None:
+        total.output_tokens = (total.output_tokens or 0) + part.output_tokens
+
+
+def _tool_messages(msgs: list[ChatMessage], result: AIResult, ctx: ToolContext) -> None:
+    msgs.append(ChatMessage(role="assistant", content=result.text, tool_calls=tuple(result.tool_calls)))
+    for call in result.tool_calls:
+        msgs.append(ChatMessage(role="tool", content=run_tool(ctx, call), tool_call_id=call.id, name=call.name))
+
+
+def run_turn(
+    provider: AIProvider, system: str, msgs: list[ChatMessage], ctx: ToolContext | None
+) -> Iterator[str | AIResult]:
+    """Streams one assistant turn. With tools, runs up to MAX_TOOL_ROUNDS lookup rounds; text
+    from every round is streamed and kept, and token usage is summed across rounds."""
+    if ctx is None:
+        yield from provider.stream(msgs, system=system)
+        return
+    msgs = list(msgs)
+    total = AIResult(text="", model=provider.model)
+    for round_no in range(MAX_TOOL_ROUNDS + 1):
+        last = round_no == MAX_TOOL_ROUNDS
+        final: AIResult | None = None
+        started = False
+        for piece in provider.stream(msgs, system=system, tools=TOOLS, tool_choice="none" if last else "auto"):
+            if isinstance(piece, AIResult):
+                final = piece
+                continue
+            if not started and total.text and not total.text[-1].isspace():
+                total.text += "\n\n"
+                yield "\n\n"
+            started = True
+            total.text += piece
+            yield piece
+        assert final is not None
+        _add_usage(total, final)
+        total.model, total.finish_reason = final.model, final.finish_reason
+        if not final.tool_calls or last:
+            yield total
+            return
+        _tool_messages(msgs, final, ctx)
+
+
 def reply(db: Session, user: User, conv: AIConversation, question: str) -> AIMessage:
     system, msgs, refs = prepare_turn(db, user, conv, question)
-    result = get_ai_provider().generate(msgs, system=system)
-    return save_reply(db, user, conv, result, refs)
+    provider = get_ai_provider()
+    if not tools_enabled(provider, conv):
+        return save_reply(db, user, conv, provider.generate(msgs, system=system), refs)
+    ctx = ToolContext(user_id=user.id, refs=refs)
+    system += TOOL_RULES
+    msgs = list(msgs)
+    total = AIResult(text="", model=provider.model)
+    for round_no in range(MAX_TOOL_ROUNDS + 1):
+        last = round_no == MAX_TOOL_ROUNDS
+        result = provider.generate(msgs, system=system, tools=TOOLS, tool_choice="none" if last else "auto")
+        _add_usage(total, result)
+        if result.text:
+            total.text += ("\n\n" if total.text else "") + result.text
+        total.model = result.model
+        if not result.tool_calls or last:
+            break
+        _tool_messages(msgs, result, ctx)
+    return save_reply(db, user, conv, total, ctx.refs)
 
 
 def stream_reply(
     db: Session, user: User, conv: AIConversation, question: str
 ) -> tuple[Iterator[str | AIResult], list[dict[str, Any]]]:
+    """Returns the stream and the source refs list (tools may append to it while streaming)."""
     system, msgs, refs = prepare_turn(db, user, conv, question)
-    return get_ai_provider().stream(msgs, system=system), refs
+    provider = get_ai_provider()
+    if not tools_enabled(provider, conv):
+        return run_turn(provider, system, msgs, None), refs
+    ctx = ToolContext(user_id=user.id, refs=refs)
+    return run_turn(provider, system + TOOL_RULES, msgs, ctx), refs
 
 
 # ------------------------------------------------------------------ actions

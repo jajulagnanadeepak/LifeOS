@@ -1,10 +1,28 @@
-# Production overrides:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-# Put an HTTPS reverse proxy (Caddy, Traefik, nginx) in front of the frontend port.
+# Production overrides:
+#   scripts/init-secrets.sh            # once: generates secrets/ (DB password, SECRET_KEY) with mode 600
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Non-secret settings come from .env (template: deploy/env.production.example). Every credential is a
+# Docker secret file in secrets/ (gitignored), mounted read-only at /run/secrets/<name>; none is put in
+# an environment variable, image layer or committed file.
+# Caddy terminates HTTPS (automatic Let's Encrypt certificates for LIFEOS_DOMAIN) and is the only
+# service with published ports.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     restart: unless-stopped
     ports: !reset []  # never expose PostgreSQL publicly
     command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100", "-c", "log_min_duration_statement=1000"]
+    environment:
+      POSTGRES_PASSWORD: ""  # must be empty when POSTGRES_PASSWORD_FILE is used
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    logging: *logging
 
   backend:
     restart: unless-stopped
@@ -14,6 +32,59 @@ services:
       LOG_JSON: "true"
       COOKIE_SECURE: "true"
       WEB_CONCURRENCY: "2"
+      # No password here: the backend adds it from /run/secrets/postgres_password.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lifeos}@db:5432/${POSTGRES_DB:-lifeos}
+      AI_PROVIDER: groq
+      # Secrets: leave these blank so the files in /run/secrets are used.
+      SECRET_KEY: ""
+      GROQ_API_KEY: ""
+      GEMINI_API_KEY: ""
+      SMTP_PASSWORD: ""
+    secrets:
+      - postgres_password
+      - secret_key
+      - groq_api_key   # empty file = AI disabled
+      - smtp_password  # empty file = no SMTP auth
+    logging: *logging
 
   frontend:
     restart: unless-stopped
+    ports: !reset []  # reached only through Caddy
+    logging: *logging
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      LIFEOS_DOMAIN: ${LIFEOS_DOMAIN:?Set LIFEOS_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # certificates: keep this volume
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  secret_key:
+    file: ./secrets/secret_key
+  groq_api_key:
+    file: ./secrets/groq_api_key
+  smtp_password:
+    file: ./secrets/smtp_password
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -20,16 +20,30 @@ build/
 .coverage
 htmlcov/
 
+# Docker secret files (production API keys)
+secrets/
+
 # Private data: uploaded documents, backups, database dumps
 storage/
 backups/
 *.dump
+*.sql
 *.sql.gz
+*.tar.gz
 *.zip
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
 
 # Test output (Playwright traces can contain screenshots of test data)
 test-results/
 playwright-report/
+
+# Vercel / Render CLI link state (project ids, pulled env files)
+.vercel/
+.render/
 
 # Local editor / tool settings
 .idea/

@@ -13,10 +13,6 @@ from app.schemas.records import NoteRead, ReminderRead, TaskRead
 from app.utils.time import local_day_bounds, local_today, utcnow
 
 
-def _count(db: Session, *where: object) -> int:
-    return db.scalar(select(func.count()).select_from(Task).where(*where)) or 0  # type: ignore[arg-type]
-
-
 def build_summary(db: Session, user: User) -> DashboardSummary:
     tz = user.preferences.timezone
     today = local_today(tz)
@@ -63,14 +59,24 @@ def build_summary(db: Session, user: User) -> DashboardSummary:
         .order_by(func.sum(Expense.amount).desc())
     ).all()
 
+    # One pass over the user's tasks instead of four COUNT queries.
+    counts = db.execute(
+        select(
+            func.count().filter(open_, Task.due_date == today).label("due_today"),
+            func.count().filter(open_, Task.due_date < today).label("overdue"),
+            func.count().filter(and_(Task.completed_at >= start, Task.completed_at < end)).label("completed_today"),
+            func.count().filter(open_).label("open"),
+        ).where(owner)
+    ).one()
+
     return DashboardSummary(
         today=today,
         timezone=tz,
         tasks_due_today=[TaskRead.model_validate(t) for t in due_today],
-        tasks_due_today_count=_count(db, owner, open_, Task.due_date == today),
-        tasks_overdue_count=_count(db, owner, open_, Task.due_date < today),
-        tasks_completed_today_count=_count(db, owner, and_(Task.completed_at >= start, Task.completed_at < end)),
-        tasks_open_count=_count(db, owner, open_),
+        tasks_due_today_count=counts.due_today,
+        tasks_overdue_count=counts.overdue,
+        tasks_completed_today_count=counts.completed_today,
+        tasks_open_count=counts.open,
         upcoming_reminders=[ReminderRead.model_validate(r) for r in upcoming],
         recent_notes=[NoteRead.model_validate(n) for n in notes],
         recently_completed_tasks=[TaskRead.model_validate(t) for t in completed_recent],

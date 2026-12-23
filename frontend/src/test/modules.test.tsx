@@ -49,7 +49,8 @@ describe("Assistant", () => {
     mockApi({ signedIn: true });
     renderApp("/assistant");
     expect(await screen.findByText("AI isn't set up on this server")).toBeInTheDocument();
-    expect(screen.getByText(/GEMINI_API_KEY/)).toBeInTheDocument();
+    expect(screen.getByText(/GROQ_API_KEY/)).toBeInTheDocument();
+    expect(screen.queryByText(/GEMINI_API_KEY/)).not.toBeInTheDocument();
   });
 
   it("asks for consent before using personal data", async () => {
@@ -58,6 +59,7 @@ describe("Assistant", () => {
     const mode = await screen.findByRole("combobox", { name: "Assistant mode" });
     await userEvent.selectOptions(mode, "personal");
     expect(await screen.findByText("Allow the assistant to use your data?")).toBeInTheDocument();
+    expect(screen.getByText(/sent to the AI provider \(Groq\)/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Message" })).toBeDisabled();
   });
 });

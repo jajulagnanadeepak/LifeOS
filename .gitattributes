@@ -1,0 +1,5 @@
+# Keep Unix line endings for files executed or parsed on Linux servers/containers
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf

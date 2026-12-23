@@ -53,7 +53,7 @@ export function FocusPage() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [remaining, setRemaining] = useState(durations.focus * 60_000);
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const invalidate = useInvalidate();
   const finishing = useRef(false);
 
@@ -67,11 +67,11 @@ export function FocusPage() {
   });
 
   const total = durations[mode] * 60_000;
-  const left = running && endsAt ? Math.max(0, endsAt - Date.now()) : remaining;
+  const left = running && endsAt ? Math.max(0, endsAt - now) : remaining;
 
   useEffect(() => {
     if (!running) return;
-    const id = window.setInterval(() => tick((n) => n + 1), 250);
+    const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [running]);
 
@@ -109,9 +109,10 @@ export function FocusPage() {
 
   const start = () => {
     finishing.current = false;
-    const now = Date.now();
-    if (!startedAt) setStartedAt(now);
-    setEndsAt(now + remaining);
+    const t = Date.now();
+    if (!startedAt) setStartedAt(t);
+    setNow(t);
+    setEndsAt(t + remaining);
     setRunning(true);
   };
   const pause = () => {

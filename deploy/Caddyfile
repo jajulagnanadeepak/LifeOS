@@ -1,0 +1,20 @@
+# HTTPS reverse proxy for LifeOS (used by docker-compose.prod.yml).
+# Caddy obtains and renews certificates for {$LIFEOS_DOMAIN} automatically; the domain's DNS
+# A/AAAA record must point at this server and ports 80/443 must be reachable.
+# Optional: add a global block with `email you@example.com` for Let's Encrypt expiry notices.
+
+{$LIFEOS_DOMAIN} {
+	# No `encode` here: nginx already compresses assets, and compressing SSE would buffer AI replies.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# Server-Sent Events (AI streaming) are flushed immediately by Caddy.
+	reverse_proxy frontend:80 {
+		flush_interval -1
+	}
+	log {
+		output stdout
+		format json
+	}
+}

@@ -10,12 +10,12 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, literal_column, select, update
+from sqlalchemy import delete, exists, func, literal_column, select, update
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.models import KnowledgeChunk, Note, UserSettings
-from app.services.ai.provider import AIError, get_ai_provider
+from app.services.ai.provider import AIError, get_embedding_provider
 from app.utils.text import chunk_text
 from app.utils.time import utcnow
 
@@ -58,6 +58,23 @@ def index_note(db: Session, note: Note) -> int:
     return len(pieces)
 
 
+def index_unindexed_notes(db: Session, limit: int = 200) -> int:
+    """Scheduler job: indexes notes that have no chunks yet (e.g. notes created before the
+    index existed, or restored from an old export). Idempotent."""
+    rows = db.scalars(
+        select(Note)
+        .where(
+            ~exists().where(KnowledgeChunk.source_type == "note", KnowledgeChunk.source_id == Note.id),
+            (func.length(Note.content) > 0) | (func.length(Note.title) > 0),
+        )
+        .limit(limit)
+    ).all()
+    for n in rows:
+        index_note(db, n)
+    db.commit()
+    return len(rows)
+
+
 def index_pages(
     db: Session, user_id: uuid.UUID, source_id: uuid.UUID, title: str, pages: Sequence[tuple[str | None, str]]
 ) -> int:
@@ -92,7 +109,7 @@ def clear_embeddings(db: Session, user_id: uuid.UUID) -> None:
 
 def embed_pending_chunks(db: Session, batch: int = 64) -> int:
     """Scheduler job: embeds chunks of users who allowed AI to use their data."""
-    provider = get_ai_provider()
+    provider = get_embedding_provider()
     if not provider.is_configured():
         return 0
     rows = db.scalars(
@@ -167,7 +184,7 @@ def semantic_search(
     source_types: Sequence[str] | None = None,
     source_ids: Sequence[uuid.UUID] | None = None,
 ) -> list[Passage]:
-    provider = get_ai_provider()
+    provider = get_embedding_provider()
     if not provider.is_configured() or not user_allows_ai(db, user_id):
         return []
     try:

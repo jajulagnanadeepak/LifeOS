@@ -1,19 +1,24 @@
 # AI architecture
 
-AI is optional. Without `GEMINI_API_KEY` every AI endpoint returns `503 ai_not_configured` with a clear message,
+AI is optional. Groq is the default provider (details: [GROQ_INTEGRATION.md](GROQ_INTEGRATION.md)). Without `GROQ_API_KEY` every AI endpoint returns `503 ai_not_configured` with a clear message,
 the UI explains how to enable it, and every other feature keeps working. No response is ever simulated.
 
-## Provider abstraction (`services/ai/provider.py`)
+## Provider abstraction (`services/ai/`: `base.py`, `groq.py`, `gemini.py`, `provider.py`)
 
 ```text
-AIProvider: is_configured() · generate(messages, system, json_schema?) · stream(...) · embed(texts, task)
-├── GeminiProvider  (generateContent, streamGenerateContent?alt=sse, batchEmbedContents)
-└── NullProvider    (always raises AINotConfiguredError)
+AIProvider: is_configured() · generate(messages, system, json_schema?, tools?) · stream(..., tools?) · embed(texts, task)
+           capabilities: supports_tools · supports_embeddings
+├── GroqProvider    default. /chat/completions (+SSE), strict json_schema, function calling, /models. No embeddings.
+├── GeminiProvider  optional. generateContent, streamGenerateContent?alt=sse, batchEmbedContents. No tools.
+└── NullProvider    always raises AINotConfiguredError
+get_ai_provider()        ← AI_PROVIDER (groq | gemini | none)
+get_embedding_provider() ← EMBEDDING_PROVIDER (auto | gemini | none); auto = chat provider if it can embed
 ```
 
 | Concern | Implementation |
 | --- | --- |
-| Models | `GEMINI_MODEL` (default `gemini-2.5-flash`), `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`, 768-dim output). |
+| Models | `GROQ_MODEL` (default `openai/gpt-oss-120b`). Optional Gemini: `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` (768-dim output, used for embeddings only when `EMBEDDING_PROVIDER` selects it). |
+| Tools | Personal mode with a tool-capable provider: read-only, user-scoped lookups (`services/ai/tools.py`), at most 4 rounds per turn. Writes stay proposed actions. |
 | Timeouts | `AI_TIMEOUT_SECONDS` (60) per request. |
 | Retries | `AI_MAX_RETRIES` (2) with exponential backoff for 429/5xx/timeouts; long `Retry-After` is not waited on. |
 | Errors | `AIRateLimitError` (429), `AITimeoutError` (504), `AIProviderError` (502, includes blocked/invalid key), mapped to JSON errors. |
@@ -21,7 +26,7 @@ AIProvider: is_configured() · generate(messages, system, json_schema?) · strea
 | Rate limit | `AI_REQUESTS_PER_MINUTE` per user (default 20). |
 | Key safety | The key lives only in server env; it is never returned by any endpoint (tested) or sent to the browser. |
 
-Adding another provider means implementing the four methods and selecting it in `get_ai_provider()`.
+Adding another provider means implementing the four methods and two capability flags and selecting it in `get_ai_provider()`.
 
 ## Conversation modes and consent
 
@@ -78,5 +83,6 @@ fresh DB session when the stream finishes; on provider errors an `error` event i
 ## Testing without a key
 
 Tests inject a deterministic fake provider (`tests/conftest.py::FakeAI`) through `set_ai_provider()`. It is never
-used by the application itself. A live Gemini call was **not** exercised in this environment (no key was
-provided); see `TESTING_REPORT.md`.
+used by the application itself. The real `GroqProvider` HTTP code is tested against a local fake Groq server
+(`tests/test_groq_provider.py`). A live Groq call was **not** exercised in this environment (no key was provided).
+Run `tests/test_groq_live.py` or `scripts/verify_groq.py` with a key; see `TESTING_REPORT.md`.

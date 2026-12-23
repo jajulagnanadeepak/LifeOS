@@ -209,3 +209,60 @@ def test_images_without_ocr_are_marked_unsupported(client: TestClient) -> None:
     finally:
         s.ocr_enabled = old
     assert doc["text_status"] == "unsupported" and "OCR" in doc["text_error"]
+
+
+def test_notes_without_chunks_are_backfilled_and_searchable(client: TestClient, db: Session) -> None:
+    """Phase 1 notes had no search chunks; the scheduler job indexes them once."""
+    from app.models import Note, User
+    from app.services.knowledge_service import index_unindexed_notes
+
+    h = auth_header(register(client)["access_token"])
+    uid = db.scalars(select(User.id)).one()
+    db.add(Note(user_id=uid, title="Old note", content="The wifi password is in the drawer"))
+    db.commit()
+    assert client.get("/api/v1/search", headers=h, params={"q": "drawer"}).json()["total"] == 0
+    assert index_unindexed_notes(db) == 1
+    assert index_unindexed_notes(db) == 0
+    res = client.get("/api/v1/search", headers=h, params={"q": "drawer"}).json()
+    assert res["groups"][0]["items"][0]["title"] == "Old note" and "drawer" in res["groups"][0]["items"][0]["snippet"]
+
+
+def _bomb_docx(expanded_mb: int = 60) -> bytes:
+    import zipfile
+
+    import docx
+
+    buf = io.BytesIO()
+    d = docx.Document()
+    d.add_paragraph("x")
+    d.save(buf)
+    src = zipfile.ZipFile(io.BytesIO(buf.getvalue()))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in src.namelist():
+            data = src.read(n)
+            if n == "word/document.xml":
+                para = b"<w:p><w:r><w:t>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</w:t></w:r></w:p>"
+                data = data.replace(b"<w:body>", b"<w:body>" + para * (expanded_mb * 1024 * 1024 // len(para)), 1)
+            z.writestr(n, data)
+    return out.getvalue()
+
+
+def test_decompression_bombs_are_rejected(client: TestClient, db: Session) -> None:
+    h = auth_header(register(client)["access_token"])
+    bomb = _bomb_docx()
+    assert len(bomb) < 2 * 1024 * 1024  # a small upload that would expand to ~60 MB of XML
+    r = _upload(client, h, "bomb.docx", bomb)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "unsafe_archive"  # type: ignore[attr-defined]
+    assert client.get("/api/v1/documents", headers=h).json()["total"] == 0
+    t = client.post("/api/v1/tools/extract-text", headers=h, files={"file": ("bomb.docx", io.BytesIO(bomb))})
+    assert t.status_code == 400 and t.json()["error"]["code"] == "unsafe_archive"
+    # Ordinary office files still work.
+    import docx
+
+    buf = io.BytesIO()
+    d = docx.Document()
+    for _ in range(2000):
+        d.add_paragraph("A normal paragraph about quarterly planning and budgets.")
+    d.save(buf)
+    assert _upload(client, h, "normal.docx", buf.getvalue()).status_code == 201  # type: ignore[attr-defined]
